@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Planner</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #171a22;
+    --surface-2: #1f2430;
+    --border: #2a3040;
+    --text: #e8ecf4;
+    --muted: #8c96ab;
+    --accent: #5b8cff;
+    --green: #3ddc84;
+    --amber: #ffb454;
+    --red: #ff6b6b;
+    --purple: #c678dd;
+    --teal: #4ec9b0;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .sync-dot.ok { background: var(--green); }
+  .sync-dot.err { background: var(--red); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab-btn, .btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .tab-btn:hover, .btn:hover { background: #272d3c; }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--red); border-color: rgba(255,107,107,0.35); }
+  .btn.sm { padding: 4px 9px; font-size: 0.78rem; }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2, .card h3 { font-size: 1rem; margin-bottom: 12px; }
+
+  .quick-add {
+    display: grid;
+    grid-template-columns: 2fr 130px 105px 125px 135px auto;
+    gap: 8px;
+    align-items: center;
+  }
+  @media (max-width: 820px) {
+    .quick-add { grid-template-columns: 1fr 1fr; }
+    .quick-add input[type="text"] { grid-column: 1 / -1; }
+    .quick-add button { grid-column: 1 / -1; }
+  }
+  input, select {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+    width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .toolbar-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    background: var(--surface-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .chip.active { background: rgba(91,140,255,0.18); color: var(--text); border-color: var(--accent); font-weight: 600; }
+  .chip.p-high.active { background: rgba(255,107,107,0.18); border-color: var(--red); color: var(--red); }
+  .chip.p-medium.active { background: rgba(255,180,84,0.18); border-color: var(--amber); color: var(--amber); }
+  .chip.p-low.active { background: rgba(91,140,255,0.18); border-color: var(--accent); color: var(--accent); }
+
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    border-radius: 10px;
+  }
+  .task-item.prio-high { border-left-color: var(--red); }
+  .task-item.prio-medium { border-left-color: var(--amber); }
+  .task-item.prio-low { border-left-color: var(--accent); }
+  .task-item.done { opacity: 0.55; }
+  .task-item.done .task-title { text-decoration: line-through; }
+  .task-check { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 0.92rem; font-weight: 500; word-break: break-word; }
+  .task-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 0.75rem; color: var(--muted); align-items: center; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .badge-prio-high { background: rgba(255,107,107,0.15); color: var(--red); border-color: rgba(255,107,107,0.35); cursor: pointer; }
+  .badge-prio-medium { background: rgba(255,180,84,0.15); color: var(--amber); border-color: rgba(255,180,84,0.35); cursor: pointer; }
+  .badge-prio-low { background: rgba(91,140,255,0.15); color: var(--accent); border-color: rgba(91,140,255,0.35); cursor: pointer; }
+  .badge-prio-none { background: transparent; color: var(--muted); border-color: var(--border); cursor: pointer; }
+  .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+  .cal-layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+  @media (max-width: 820px) { .cal-layout { grid-template-columns: 1fr; } }
+  .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-dow { text-align: center; font-size: 0.74rem; color: var(--muted); padding-bottom: 4px; }
+  .cal-day {
+    min-height: 68px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cal-day.other { opacity: 0.35; }
+  .cal-day.today { border-color: var(--accent); }
+  .cal-day.selected { background: rgba(91,140,255,0.16); border-color: var(--accent); }
+  .cal-num { font-size: 0.8rem; font-weight: 600; }
+  .cal-dots { display: flex; flex-wrap: wrap; gap: 3px; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .prog-bar { height: 6px; background: var(--surface); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .prog-fill { height: 100%; border-radius: 999px; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .stat-val { font-size: 1.4rem; font-weight: 700; }
+  .stat-lbl { font-size: 0.78rem; color: var(--muted); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    width: 100%; max-width: 440px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .empty { color: var(--muted); font-size: 0.86rem; padding: 12px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="sync-dot" id="syncDot" title="Sync status"></span>
+    Planner
+  </div>
+  <nav>
+    <button class="tab-btn active" data-tab="calendar">Calendar</button>
+    <button class="tab-btn" data-tab="tasks">All Tasks</button>
+    <button class="tab-btn" data-tab="projects">Projects</button>
+    <button class="tab-btn" data-tab="recurring">Recurring</button>
+    <button class="tab-btn" data-tab="tests">Tests &amp; Stats</button>
+  </nav>
+  <div class="header-actions">
+    <button class="btn sm" id="btnSync">↻ Sync</button>
+    <button class="btn sm" id="btnSyncSettings">⚙ Supabase</button>
+    <button class="btn sm" id="btnExport">Export</button>
+    <button class="btn sm" id="btnImport">Import</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" />
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <form class="quick-add" id="quickAddForm">
+      <input type="text" id="qaTitle" placeholder="Add a task..." required />
+      <input type="date" id="qaDate" />
+      <input type="time" id="qaTime" />
+      <select id="qaPriority" title="Priority">
+        <option value="none">No priority</option>
+        <option value="high">⚑ High</option>
+        <option value="medium">⚑ Medium</option>
+        <option value="low">⚑ Low</option>
+      </select>
+      <select id="qaProject" title="Project"></select>
+      <button type="submit" class="btn primary">+ Add</button>
+    </form>
+  </div>
+
+  <section class="view active" id="view-calendar">
+    <div class="cal-layout">
+      <div class="card">
+        <div class="cal-header">
+          <button class="btn sm" id="calPrev">←</button>
+          <strong id="calMonthLabel"></strong>
+          <div style="display:flex;gap:6px">
+            <button class="btn sm" id="calToday">Today</button>
+            <button class="btn sm" id="calNext">→</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h3 id="dayTitle" style="margin:0"></h3>
+          <select id="daySort" style="width:auto">
+            <option value="priority">Sort: Priority</option>
+            <option value="time">Sort: Time</option>
+            <option value="name">Sort: Name</option>
+          </select>
+        </div>
+        <div class="task-list" id="dayTasks"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-tasks">
+    <div class="card">
+      <div class="toolbar">
+        <div class="toolbar-group" id="statusFilters">
+          <button class="chip active" data-status="all">All</button>
+          <button class="chip" data-status="open">Open</button>
+          <button class="chip" data-status="done">Completed</button>
+        </div>
+        <div class="toolbar-group" id="prioFilters">
+          <button class="chip active" data-prio="all">Any priority</button>
+          <button class="chip p-high" data-prio="high">⚑ High</button>
+          <button class="chip p-medium" data-prio="medium">⚑ Medium</button>
+          <button class="chip p-low" data-prio="low">⚑ Low</button>
+        </div>
+        <div class="toolbar-group">
+          <select id="filterProject" style="width:auto"></select>
+          <select id="allSort" style="width:auto">
+            <option value="priority">Sort: Priority (High → Low)</option>
+            <option value="date_asc">Sort: Date (Soonest)</option>
+            <option value="date_desc">Sort: Date (Latest)</option>
+            <option value="time">Sort: Time</option>
+            <option value="name">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+      </div>
+      <div class="task-list" id="allTasksList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-projects">
+    <div class="card">
+      <h2>Projects</h2>
+      <form id="addProjectForm" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <input type="text" id="projName" placeholder="New project name..." style="flex:1;min-width:180px" required />
+        <button type="submit" class="btn primary">+ Add Project</button>
+      </form>
+      <div class="grid-2" id="projectsGrid"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-recurring">
+    <div class="card">
+      <h2>Recurring Tasks</h2>
+      <form id="addRecForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px">
+        <input type="text" id="recTitle" placeholder="Task name..." required />
+        <select id="recFreq">
+          <option value="daily">Every day</option>
+          <option value="weekdays">Weekdays (Mon–Fri)</option>
+          <option value="weekly">Weekly (same weekday)</option>
+        </select>
+        <input type="date" id="recStart" />
+        <input type="time" id="recTime" />
+        <select id="recPriority">
+          <option value="none">No priority</option>
+          <option value="high">⚑ High</option>
+          <option value="medium">⚑ Medium</option>
+          <option value="low">⚑ Low</option>
+        </select>
+        <select id="recProject"></select>
+        <button type="submit" class="btn primary">+ Add Rule</button>
+      </form>
+      <div class="task-list" id="recurringList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-tests">
+    <div class="stat-row" id="statsRow"></div>
+    <div class="card">
+      <h2>Tests &amp; Exams</h2>
+      <form id="addTestForm" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <input type="text" id="testName" placeholder="Exam / test name..." style="flex:2;min-width:160px" required />
+        <input type="date" id="testDate" style="flex:1;min-width:130px" required />
+        <button type="submit" class="btn primary">+ Add Test</button>
+      </form>
+      <div class="task-list" id="testsList"></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3>Edit Task</h3>
+    <input type="hidden" id="editId" />
+    <div><label>Title</label><input type="text" id="editTitle" /></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label>Date</label><input type="date" id="editDate" /></div>
+      <div><label>Time</label><input type="time" id="editTime" /></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div>
+        <label>Priority</label>
+        <select id="editPriority">
+          <option value="none">No priority</option>
+          <option value="high">⚑ High</option>
+          <option value="medium">⚑ Medium</option>
+          <option value="low">⚑ Low</option>
+        </select>
+      </div>
+      <div><label>Project</label><select id="editProject"></select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="editCancel">Cancel</button>
+      <button class="btn primary" id="editSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="syncModal">
+  <div class="modal">
+    <h3>Supabase Sync Settings</h3>
+    <p style="font-size:0.8rem;color:var(--muted)">Stored locally in your browser. Your project URL is pre-filled.</p>
+    <div><label>Supabase URL</label><input type="text" id="sbUrl" /></div>
+    <div><label>Anon Key</label><input type="password" id="sbKey" placeholder="Paste your Supabase anon key..." /></div>
+    <div class="modal-actions">
+      <button class="btn" id="syncCancel">Cancel</button>
+      <button class="btn primary" id="syncSave">Save &amp; Sync</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "planner_state_v2";
+const SB_CFG_KEY = "planner_sb_cfg";
+const DEFAULT_SB_URL = "https://ophjzowneyrapksccztu.supabase.co";
+const PROJECT_COLORS = ["#5b8cff", "#3ddc84", "#ffb454", "#ff6b6b", "#c678dd", "#4ec9b0"];
+const PRIO_RANK = { high: 3, medium: 2, low: 1, none: 0 };
+const PRIO_ORDER = ["none", "low", "medium", "high"];
+const PRIO_LABEL = { high: "⚑ High", medium: "⚑ Med", low: "⚑ Low", none: "⚑" };
+
+let state = { tasks: [], projects: [], tests: [], recurring: [], updated_at: 0 };
+let viewDate = new Date();
+let selectedDate = todayStr();
+let filters = { status: "all", prio: "all", project: "all" };
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function uid() { return Date.now().toString() + Math.random().toString(16).slice(2, 10); }
+function normPrio(p) { return PRIO_RANK[p] !== undefined ? p : "none"; }
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = Object.assign({ tasks: [], projects: [], tests: [], recurring: [], updated_at: 0 }, JSON.parse(raw));
+  } catch {}
+}
+function saveLocal(bump = true) {
+  if (bump) state.updated_at = Date.now();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getSbCfg() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SB_CFG_KEY) || "{}");
+    return { url: c.url || DEFAULT_SB_URL, key: c.key || "" };
+  } catch { return { url: DEFAULT_SB_URL, key: "" }; }
+}
+function setSyncDot(status, title) {
+  const dot = document.getElementById("syncDot");
+  dot.className = "sync-dot" + (status ? " " + status : "");
+  dot.title = title;
+}
+
+async function pullFromCloud() {
+  const { url, key } = getSbCfg();
+  if (!url || !key) { setSyncDot("", "Supabase key not set"); return; }
+  try {
+    const res = await fetch(`${url}/rest/v1/todo_state?id=eq.me&select=data,updated_at`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` }
+    });
+    if (!res.ok) throw new Error(res.statusText);
+    const rows = await res.json();
+    if (rows.length && rows[0].updated_at > (state.updated_at || 0)) {
+      const d = rows[0].data || {};
+      state = {
+        tasks: d.tasks || [],
+        projects: d.projects || [],
+        tests: d.tests || [],
+        recurring: d.recurring || [],
+        updated_at: rows[0].updated_at
+      };
+      saveLocal(false);
+    } else if (state.updated_at > (rows[0]?.updated_at || 0)) {
+      await pushToCloud();
+    }
+    expandRecurring();
+    setSyncDot("ok", "Synced with Supabase");
+    renderAll();
+  } catch (e) {
+    setSyncDot("err", "Sync error: " + e.message);
+  }
+}
+
+async function pushToCloud() {
+  const { url, key } = getSbCfg();
+  if (!url || !key) return;
+  try {
+    const payload = {
+      id: "me",
+      data: { tasks: state.tasks, projects: state.projects, tests: state.tests, recurring: state.recurring },
+      updated_at: state.updated_at
+    };
+    const res = await fetch(`${url}/rest/v1/todo_state`, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(res.statusText);
+    setSyncDot("ok", "Synced with Supabase");
+  } catch (e) {
+    setSyncDot("err", "Push error: " + e.message);
+  }
+}
+
+function commit() {
+  saveLocal(true);
+  renderAll();
+  pushToCloud();
+}
+
+function expandRecurring() {
+  if (!state.recurring.length) return;
+  const start = new Date();
+  let changed = false;
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const dow = d.getDay();
+    for (const r of state.recurring) {
+      if (r.startDate && ds < r.startDate) continue;
+      if (r.endDate && ds > r.endDate) continue;
+      let match = false;
+      if (r.freq === "daily") match = true;
+      else if (r.freq === "weekdays") match = dow >= 1 && dow <= 5;
+      else if (r.freq === "weekly") {
+        const sd = r.startDate ? new Date(r.startDate + "T00:00:00").getDay() : dow;
+        match = dow === sd;
+      }
+      if (!match) continue;
+      const exists = state.tasks.some(t => t.recurringId === r.id && t.date === ds);
+      if (!exists) {
+        state.tasks.push({
+          id: uid(),
+          title: r.title,
+          date: ds,
+          time: r.time || "",
+          projectId: r.projectId || "",
+          priority: normPrio(r.priority),
+          done: false,
+          recurringId: r.id
+        });
+        changed = true;
+      }
+    }
+  }
+  if (changed) { saveLocal(true); pushToCloud(); }
+}
+
+function sortTasks(list, mode) {
+  return [...list].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (mode === "priority") {
+      const diff = PRIO_RANK[normPrio(b.priority)] - PRIO_RANK[normPrio(a.priority)];
+      if (diff !== 0) return diff;
+      return (a.date || "9999").localeCompare(b.date || "9999") || (a.time || "99:99").localeCompare(b.time || "99:99");
+    }
+    if (mode === "date_asc") {
+      return (a.date || "9999").localeCompare(b.date || "9999") || (a.time || "99:99").localeCompare(b.time || "99:99") || (PRIO_RANK[normPrio(b.priority)] - PRIO_RANK[normPrio(a.priority)]);
+    }
+    if (mode === "date_desc") {
+      return (b.date || "0000").localeCompare(a.date || "0000") || (PRIO_RANK[normPrio(b.priority)] - PRIO_RANK[normPrio(a.priority)]);
+    }
+    if (mode === "time") {
+      return (a.time || "99:99").localeCompare(b.time || "99:99") || (PRIO_RANK[normPrio(b.priority)] - PRIO_RANK[normPrio(a.priority)]);
+    }
+    if (mode === "name") {
+      return (a.title || "").localeCompare(b.title || "");
+    }
+    return 0;
+  });
+}
+
+function projectById(id) { return state.projects.find(p => p.id === id); }
+
+function renderTaskEl(t) {
+  const prio = normPrio(t.priority);
+  const proj = projectById(t.projectId);
+  const el = document.createElement("div");
+  el.className = `task-item prio-${prio}` + (t.done ? " done" : "");
+
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.className = "task-check";
+  cb.checked = !!t.done;
+  cb.onchange = () => { t.done = cb.checked; commit(); };
+
+  const body = document.createElement("div");
+  body.className = "task-body";
+  const title = document.createElement("div");
+  title.className = "task-title";
+  title.textContent = t.title;
+  const meta = document.createElement("div");
+  meta.className = "task-meta";
+
+  const pBadge = document.createElement("span");
+  pBadge.className = `badge badge-prio-${prio}`;
+  pBadge.textContent = PRIO_LABEL[prio];
+  pBadge.title = "Click to cycle priority";
+  pBadge.onclick = () => {
+    const next = PRIO_ORDER[(PRIO_ORDER.indexOf(prio) + 1) % PRIO_ORDER.length];
+    t.priority = next;
+    commit();
+  };
+  meta.appendChild(pBadge);
+
+  if (t.date) {
+    const s = document.createElement("span");
+    s.textContent = t.date + (t.time ? ` · ${t.time}` : "");
+    meta.appendChild(s);
+  }
+  if (proj) {
+    const b = document.createElement("span");
+    b.className = "badge";
+    b.style.background = proj.color + "22";
+    b.style.color = proj.color;
+    b.textContent = proj.name;
+    meta.appendChild(b);
+  }
+  body.append(title, meta);
+
+  const acts = document.createElement("div");
+  acts.className = "task-actions";
+  const editBtn = document.createElement("button");
+  editBtn.className = "btn sm";
+  editBtn.textContent = "Edit";
+  editBtn.onclick = () => openEdit(t);
+  const delBtn = document.createElement("button");
+  delBtn.className = "btn sm danger";
+  delBtn.textContent = "×";
+  delBtn.onclick = () => { state.tasks = state.tasks.filter(x => x.id !== t.id); commit(); };
+  acts.append(editBtn, delBtn);
+
+  el.append(cb, body, acts);
+  return el;
+}
+
+function populateProjectSelects() {
+  const selects = [
+    ["qaProject", "No project"],
+    ["editProject", "No project"],
+    ["recProject", "No project"],
+    ["filterProject", "All projects"]
+  ];
+  for (const [id, firstLabel] of selects) {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = "";
+    const opt0 = document.createElement("option");
+    opt0.value = id === "filterProject" ? "all" : "";
+    opt0.textContent = firstLabel;
+    sel.appendChild(opt0);
+    for (const p of state.projects) {
+      const o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    }
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+}
+
+function renderCalendar() {
+  const y = viewDate.getFullYear(), m = viewDate.getMonth();
+  document.getElementById("calMonthLabel").textContent = viewDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const grid = document.getElementById("calGrid");
+  grid.innerHTML = "";
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => {
+    const h = document.createElement("div");
+    h.className = "cal-dow";
+    h.textContent = d;
+    grid.appendChild(h);
+  });
+  const first = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const prevDays = new Date(y, m, 0).getDate();
+  const today = todayStr();
+
+  for (let i = 0; i < 42; i++) {
+    const cell = document.createElement("div");
+    cell.className = "cal-day";
+    let cy = y, cm = m, cd;
+    if (i < first) { cd = prevDays - first + i + 1; cm = m - 1; cell.classList.add("other"); }
+    else if (i >= first + daysInMonth) { cd = i - first - daysInMonth + 1; cm = m + 1; cell.classList.add("other"); }
+    else { cd = i - first + 1; }
+    const dObj = new Date(cy, cm, cd);
+    const ds = `${dObj.getFullYear()}-${String(dObj.getMonth()+1).padStart(2,"0")}-${String(dObj.getDate()).padStart(2,"0")}`;
+    if (ds === today) cell.classList.add("today");
+    if (ds === selectedDate) cell.classList.add("selected");
+    cell.onclick = () => { selectedDate = ds; renderCalendar(); };
+
+    const num = document.createElement("div");
+    num.className = "cal-num";
+    num.textContent = dObj.getDate();
+    cell.appendChild(num);
+
+    const dots = document.createElement("div");
+    dots.className = "cal-dots";
+    const dayItems = state.tasks.filter(t => t.date === ds && !t.done);
+    dayItems.slice(0, 5).forEach(t => {
+      const dot = document.createElement("span");
+      dot.className = "cal-dot";
+      const p = normPrio(t.priority);
+      dot.style.background = p === "high" ? "var(--red)" : p === "medium" ? "var(--amber)" : (projectById(t.projectId)?.color || "var(--accent)");
+      dots.appendChild(dot);
+    });
+    cell.appendChild(dots);
+    grid.appendChild(cell);
+  }
+
+  document.getElementById("dayTitle").textContent = selectedDate;
+  const sortMode = document.getElementById("daySort").value;
+  const list = sortTasks(state.tasks.filter(t => t.date === selectedDate), sortMode);
+  const wrap = document.getElementById("dayTasks");
+  wrap.innerHTML = "";
+  if (!list.length) wrap.innerHTML = '<div class="empty">No tasks for this day.</div>';
+  else list.forEach(t => wrap.appendChild(renderTaskEl(t)));
+}
+
+function renderAllTasks() {
+  let list = state.tasks.filter(t => {
+    if (filters.status === "open" && t.done) return false;
+    if (filters.status === "done" && !t.done) return false;
+    if (filters.prio !== "all" && normPrio(t.priority) !== filters.prio) return false;
+    if (filters.project !== "all" && t.projectId !== filters.project) return false;
+    return true;
+  });
+  list = sortTasks(list, document.getElementById("allSort").value);
+  const wrap = document.getElementById("allTasksList");
+  wrap.innerHTML = "";
+  if (!list.length) wrap.innerHTML = '<div class="empty">No matching tasks.</div>';
+  else list.forEach(t => wrap.appendChild(renderTaskEl(t)));
+}
+
+function renderProjects() {
+  const grid = document.getElementById("projectsGrid");
+  grid.innerHTML = "";
+  if (!state.projects.length) { grid.innerHTML = '<div class="empty">No projects yet.</div>'; return; }
+  for (const p of state.projects) {
+    const pTasks = state.tasks.filter(t => t.projectId === p.id);
+    const done = pTasks.filter(t => t.done).length;
+    const pct = pTasks.length ? Math.round((done / pTasks.length) * 100) : 0;
+    const card = document.createElement("div");
+    card.className = "stat-box";
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="color:${p.color}">${p.name}</strong>
+        <button class="btn sm danger" data-del="${p.id}">×</button>
+      </div>
+      <div class="stat-lbl" style="margin-top:6px">${done} / ${pTasks.length} tasks done (${pct}%)</div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${p.color}"></div></div>
+    `;
+    card.querySelector("[data-del]").onclick = () => {
+      state.projects = state.projects.filter(x => x.id !== p.id);
+      commit();
+    };
+    grid.appendChild(card);
+  }
+}
+
+function renderRecurring() {
+  const wrap = document.getElementById("recurringList");
+  wrap.innerHTML = "";
+  if (!state.recurring.length) { wrap.innerHTML = '<div class="empty">No recurring rules yet.</div>'; return; }
+  for (const r of state.recurring) {
+    const prio = normPrio(r.priority);
+    const el = document.createElement("div");
+    el.className = `task-item prio-${prio}`;
+    el.innerHTML = `
+      <div class="task-body">
+        <div class="task-title">${r.title}</div>
+        <div class="task-meta">
+          <span class="badge badge-prio-${prio}">${PRIO_LABEL[prio]}</span>
+          <span>${r.freq}</span>
+          ${r.startDate ? `<span>from ${r.startDate}</span>` : ""}
+          ${r.time ? `<span>${r.time}</span>` : ""}
+        </div>
+      </div>
+      <button class="btn sm danger">×</button>
+    `;
+    el.querySelector("button").onclick = () => {
+      state.recurring = state.recurring.filter(x => x.id !== r.id);
+      commit();
+    };
+    wrap.appendChild(el);
+  }
+}
+
+function renderTestsAndStats() {
+  const total = state.tasks.length;
+  const done = state.tasks.filter(t => t.done).length;
+  const highOpen = state.tasks.filter(t => !t.done && normPrio(t.priority) === "high").length;
+  const rate = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById("statsRow").innerHTML = `
+    <div class="stat-box"><div class="stat-val">${total - done}</div><div class="stat-lbl">Open tasks</div></div>
+    <div class="stat-box"><div class="stat-val" style="color:var(--red)">${highOpen}</div><div class="stat-lbl">High priority open</div></div>
+    <div class="stat-box"><div class="stat-val" style="color:var(--green)">${rate}%</div><div class="stat-lbl">Completion rate (${done}/${total})</div></div>
+    <div class="stat-box"><div class="stat-val">${state.projects.length}</div><div class="stat-lbl">Projects</div></div>
+  `;
+  const wrap = document.getElementById("testsList");
+  wrap.innerHTML = "";
+  const sorted = [...state.tests].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  if (!sorted.length) { wrap.innerHTML = '<div class="empty">No tests added.</div>'; return; }
+  const now = new Date(todayStr() + "T00:00:00");
+  for (const t of sorted) {
+    const diff = Math.round((new Date(t.date + "T00:00:00") - now) / 86400000);
+    const label = diff > 0 ? `in ${diff}d` : diff === 0 ? "Today" : `${Math.abs(diff)}d ago`;
+    const el = document.createElement("div");
+    el.className = "task-item";
+    el.innerHTML = `
+      <div class="task-body">
+        <div class="task-title">${t.name}</div>
+        <div class="task-meta"><span>${t.date}</span><span>· ${label}</span></div>
+      </div>
+      <button class="btn sm danger">×</button>
+    `;
+    el.querySelector("button").onclick = () => { state.tests = state.tests.filter(x => x.id !== t.id); commit(); };
+    wrap.appendChild(el);
+  }
+}
+
+function renderAll() {
+  populateProjectSelects();
+  renderCalendar();
+  renderAllTasks();
+  renderProjects();
+  renderRecurring();
+  renderTestsAndStats();
+}
+
+function openEdit(t) {
+  document.getElementById("editId").value = t.id;
+  document.getElementById("editTitle").value = t.title;
+  document.getElementById("editDate").value = t.date || "";
+  document.getElementById("editTime").value = t.time || "";
+  document.getElementById("editPriority").value = normPrio(t.priority);
+  document.getElementById("editProject").value = t.projectId || "";
+  document.getElementById("editModal").classList.add("open");
+}
+
+document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.getElementById("view-" + b.dataset.tab).classList.add("active");
+});
+
+document.getElementById("quickAddForm").onsubmit = e => {
+  e.preventDefault();
+  const title = document.getElementById("qaTitle").value.trim();
+  if (!title) return;
+  state.tasks.push({
+    id: uid(),
+    title,
+    date: document.getElementById("qaDate").value || selectedDate,
+    time: document.getElementById("qaTime").value || "",
+    priority: document.getElementById("qaPriority").value,
+    projectId: document.getElementById("qaProject").value || "",
+    done: false
+  });
+  document.getElementById("qaTitle").value = "";
+  commit();
+};
+
+document.getElementById("calPrev").onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderCalendar(); };
+document.getElementById("calNext").onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderCalendar(); };
+document.getElementById("calToday").onclick = () => { viewDate = new Date(); selectedDate = todayStr(); renderCalendar(); };
+document.getElementById("daySort").onchange = renderCalendar;
+document.getElementById("allSort").onchange = renderAllTasks;
+document.getElementById("filterProject").onchange = e => { filters.project = e.target.value; renderAllTasks(); };
+
+document.querySelectorAll("#statusFilters .chip").forEach(c => c.onclick = () => {
+  document.querySelectorAll("#statusFilters .chip").forEach(x => x.classList.remove("active"));
+  c.classList.add("active");
+  filters.status = c.dataset.status;
+  renderAllTasks();
+});
+document.querySelectorAll("#prioFilters .chip").forEach(c => c.onclick = () => {
+  document.querySelectorAll("#prioFilters .chip").forEach(x => x.classList.remove("active"));
+  c.classList.add("active");
+  filters.prio = c.dataset.prio;
+  renderAllTasks();
+});
+
+document.getElementById("addProjectForm").onsubmit = e => {
+  e.preventDefault();
+  const name = document.getElementById("projName").value.trim();
+  if (!name) return;
+  state.projects.push({ id: uid(), name, color: PROJECT_COLORS[state.projects.length % PROJECT_COLORS.length] });
+  document.getElementById("projName").value = "";
+  commit();
+};
+
+document.getElementById("addRecForm").onsubmit = e => {
+  e.preventDefault();
+  const title = document.getElementById("recTitle").value.trim();
+  if (!title) return;
+  state.recurring.push({
+    id: uid(),
+    title,
+    freq: document.getElementById("recFreq").value,
+    startDate: document.getElementById("recStart").value || todayStr(),
+    time: document.getElementById("recTime").value || "",
+    priority: document.getElementById("recPriority").value,
+    projectId: document.getElementById("recProject").value || ""
+  });
+  document.getElementById("recTitle").value = "";
+  expandRecurring();
+  commit();
+};
+
+document.getElementById("addTestForm").onsubmit = e => {
+  e.preventDefault();
+  const name = document.getElementById("testName").value.trim();
+  const date = document.getElementById("testDate").value;
+  if (!name || !date) return;
+  state.tests.push({ id: uid(), name, date });
+  document.getElementById("testName").value = "";
+  commit();
+};
+
+document.getElementById("editCancel").onclick = () => document.getElementById("editModal").classList.remove("open");
+document.getElementById("editSave").onclick = () => {
+  const id = document.getElementById("editId").value;
+  const t = state.tasks.find(x => x.id === id);
+  if (t) {
+    t.title = document.getElementById("editTitle").value.trim() || t.title;
+    t.date = document.getElementById("editDate").value;
+    t.time = document.getElementById("editTime").value;
+    t.priority = document.getElementById("editPriority").value;
+    t.projectId = document.getElementById("editProject").value;
+    commit();
+  }
+  document.getElementById("editModal").classList.remove("open");
+};
+
+document.getElementById("btnSync").onclick = pullFromCloud;
+document.getElementById("btnSyncSettings").onclick = () => {
+  const cfg = getSbCfg();
+  document.getElementById("sbUrl").value = cfg.url;
+  document.getElementById("sbKey").value = cfg.key;
+  document.getElementById("syncModal").classList.add("open");
+};
+document.getElementById("syncCancel").onclick = () => document.getElementById("syncModal").classList.remove("open");
+document.getElementById("syncSave").onclick = () => {
+  localStorage.setItem(SB_CFG_KEY, JSON.stringify({
+    url: document.getElementById("sbUrl").value.trim(),
+    key: document.getElementById("sbKey").value.trim()
+  }));
+  document.getElementById("syncModal").classList.remove("open");
+  pullFromCloud();
+};
+
+document.getElementById("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `planner-backup-${todayStr()}.json`;
+  a.click();
+};
+document.getElementById("btnImport").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      state = { tasks: d.tasks || [], projects: d.projects || [], tests: d.tests || [], recurring: d.recurring || [], updated_at: Date.now() };
+      commit();
+    } catch { alert("Invalid JSON file"); }
+  };
+  r.readAsText(f);
+};
+
+document.getElementById("qaDate").value = todayStr();
+document.getElementById("recStart").value = todayStr();
+loadLocal();
+renderAll();
+pullFromCloud();
+</script>
+</body>
+</html>
